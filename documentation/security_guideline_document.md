@@ -1,116 +1,170 @@
-# Security Guidelines for codeguide-starter
+# Security Guidelines for a Laravel-Based Koperasi Management System
 
-This document defines mandatory security principles and implementation best practices tailored to the **codeguide-starter** repository. It aligns with Security-by-Design, Least Privilege, Defense-in-Depth, and other core security tenets. All sections reference specific areas of the codebase (e.g., `/app/api/auth/route.ts`, CSS files, environment configuration) to ensure practical guidance.
+This document provides a comprehensive set of security best practices and implementation recommendations tailored to your Laravel-based Koperasi (cooperative) management application. It aligns with core security principles—Security by Design, Least Privilege, Defense in Depth, and Secure Defaults—and covers every layer from authentication to infrastructure.
 
 ---
 
-## 1. Security by Design
+## 1. Security by Design & Governance
 
-• Embed security from day one: review threat models whenever adding new features (e.g., new API routes, data fetching).
-• Apply “secure defaults” in Next.js configuration (`next.config.js`), enabling strict mode and disabling debug flags in production builds.
-• Maintain a security checklist in your PR template to confirm that each change has been reviewed against this guideline.
+- Embed security reviews and threat modeling into each phase: design, development, testing, and deployment.  
+- Define a clear Security Development Lifecycle (SDLC) policy and train your team on it.  
+- Maintain an up-to-date risk register and track mitigation progress.  
+- Enforce secure coding standards (e.g., OWASP Top 10) with regular peer reviews and automated scans.  
+- Automate SAST (Static Application Security Testing) in your CI pipeline (e.g., using SonarQube or PHPStan with security rules).
 
 ---
 
 ## 2. Authentication & Access Control
 
-### 2.1 Password Storage
-- Use **bcrypt** (or Argon2) with a per-user salt to hash passwords in `/app/api/auth/route.ts`.
-- Enforce a strong password policy on both client and server: minimum 12 characters, mixed case, numbers, and symbols.
+### 2.1 Robust Authentication
+
+- Use Laravel Breeze, Jetstream (with Fortify), or Laravel Sanctum for secure session or token-based authentication.  
+- Enforce strong password policies in `Fortify::createUsersUsing()`: minimum length, complexity, and reuse prevention.  
+- On password storage, rely on Laravel’s default bcrypt or configure Argon2 in `config/hashing.php` with unique salts.
 
 ### 2.2 Session Management
-- Issue sessions via Secure, HttpOnly, SameSite=strict cookies. Do **not** expose tokens to JavaScript.
-- Implement absolute and idle timeouts. For example, invalidate sessions after 30 minutes of inactivity.
-- Protect against session fixation by regenerating session IDs after authentication.
 
-### 2.3 Brute-Force & Rate Limiting
-- Apply rate limiting at the API layer (e.g., using `express-rate-limit` or Next.js middleware) on `/api/auth` to throttle repeated login attempts.
-- Introduce exponential backoff or temporary lockout after N failed attempts.
+- Enable `SESSION_DRIVER=database` or `redis` and rotate session IDs on login (`->regenerate()`).  
+- Configure secure session cookies in `config/session.php`:  
+  • `secure` => true  
+  • `http_only` => true  
+  • `same_site` => 'strict'
+- Implement idle and absolute timeouts with middleware checking `session()->getLastActivity()`.
 
-### 2.4 Role-Based Access Control (Future)
-- Define user roles in your database model (e.g., `role = 'user' | 'admin'`).
-- Enforce server-side authorization checks in every protected route (e.g., in `dashboard/layout.tsx` loader functions).
+### 2.3 Multi-Factor Authentication (MFA)
+
+- Integrate TOTP-based MFA (e.g., Laravel Fortify’s two-factor functionality or a package like `laravel-otp`).  
+- Require MFA for high-risk actions (e.g., editing financial records, user management).
+
+### 2.4 Role-Based Access Control (RBAC)
+
+- Adopt `spatie/laravel-permission` to define granular roles and permissions (`create-sale`, `view-reports`, `manage-users`).  
+- Store roles in `roles` table and permissions in `permissions`.  
+- Use Policies or Gates to enforce checks in controllers (`$this->authorize('create', Transaction::class);`).  
+- Seed default roles (Admin, Cashier, Member) and assign them via database seeders.
 
 ---
 
-## 3. Input Handling & Processing
+## 3. Input Handling & Data Integrity
 
-### 3.1 Validate & Sanitize All Inputs
-- On **client** (`sign-up/page.tsx`, `sign-in/page.tsx`): perform basic format checks (email regex, password length).
-- On **server** (`/app/api/auth/route.ts`): re-validate inputs with a schema validator (e.g., `zod`, `Joi`).
-- Reject or sanitize any unexpected fields to prevent injection attacks.
+### 3.1 Server-Side Validation
 
-### 3.2 Prevent Injection
-- If you introduce a database later, always use parameterized queries or an ORM (e.g., Prisma) rather than string concatenation.
-- Avoid dynamic `eval()` or template rendering with unsanitized user input.
+- Use Form Request classes to validate every incoming request:  
+  ```php
+  public function rules() {
+    return [
+      'member_id'       => 'required|exists:members,id',
+      'items'           => 'required|array|min:1',
+      'items.*.product' => 'required|exists:products,id',
+      'items.*.qty'     => 'required|integer|min:1',
+      'payment_method'  => 'required|in:cash,credit',
+    ];
+  }
+  ```
+- Sanitize any free-text input (notes, descriptions) with Laravel’s `e()`, or use a library like HTMLPurifier for rich text.
 
-### 3.3 Safe Redirects
-- When redirecting after login or logout, validate the target against an allow-list to prevent open redirects.
+### 3.2 Preventing Injection
+
+- Always leverage Eloquent ORM or parameterized queries.  
+- Avoid raw SQL; if necessary, use named bindings:  
+  ```php
+  DB::select('SELECT * FROM users WHERE email = :email', ['email' => $email]);
+  ```
+
+### 3.3 File Upload Security
+
+- Validate uploads in Form Requests: `mimes:pdf,jpeg,png|max:2048`.  
+- Store files with hashed filenames (`Storage::putFile('uploads', $file)`) and keep them outside `public` or behind secure URL generation.  
+- Scan files for malware if handling critical documents.
 
 ---
 
 ## 4. Data Protection & Privacy
 
-### 4.1 Encryption & Secrets
-- Enforce HTTPS/TLS 1.2+ for all front-end ↔ back-end communications.
-- Never commit secrets—use environment variables and a secrets manager (e.g., AWS Secrets Manager, Vault).
+### 4.1 Encryption & Hashing
 
-### 4.2 Sensitive Data Handling
-- Do ​not​ log raw passwords, tokens, or PII in server logs. Mask or redact any user identifiers.
-- If storing PII in `data.json` or a future database, classify it and apply data retention policies.
+- Use TLS 1.2+ for all web traffic. Enforce HTTPS in `AppServiceProvider` or via server configuration with HSTS.  
+- Leverage Laravel’s built-in encryption (`Crypt::encryptString()`) for any sensitive fields in the database (e.g., bank account numbers).  
+- Ensure passwords use bcrypt or Argon2 with proper cost factors.
+
+### 4.2 Secure Secrets Management
+
+- Do not commit `.env` to version control.  
+- Use an external secret manager (AWS Secrets Manager, Azure Key Vault, HashiCorp Vault) to inject production credentials at deploy time.  
+- Restrict file system permissions on `.env` (600).
+
+### 4.3 Data Minimization & Retention
+
+- Only collect necessary PII.  
+- Implement data retention and deletion policies in accordance with GDPR/CCPA.  
+- Use soft deletes (`SoftDeletes` trait) only when recovery is required; purge logs of PII when no longer needed.
 
 ---
 
 ## 5. API & Service Security
 
-### 5.1 HTTPS Enforcement
-- In production, redirect all HTTP traffic to HTTPS (e.g., via Vercel’s redirect rules or custom middleware).
-
-### 5.2 CORS
-- Configure `next.config.js` or API middleware to allow **only** your front-end origin (e.g., `https://your-domain.com`).
-
-### 5.3 API Versioning & Minimal Exposure
-- Version your API routes (e.g., `/api/v1/auth`) to handle future changes without breaking clients.
-- Return only necessary fields in JSON responses; avoid leaking internal server paths or stack traces.
+- Version your API via URL path (`/api/v1/...`) and maintain backwards compatibility.  
+- Protect API routes with `auth:sanctum` or `auth:api` middleware.  
+- Implement rate limiting in `app/Http/Kernel.php`:  
+  ```php
+  'api' => [
+    'throttle:60,1',
+    'bindings',
+  ],
+  ```
+- Configure CORS in `config/cors.php` to allow only trusted domains.  
+- Always validate and sanitize JSON payloads via Form Requests.
 
 ---
 
 ## 6. Web Application Security Hygiene
 
-### 6.1 CSRF Protection
-- Use anti-CSRF tokens for any state-changing API calls. Integrate Next.js CSRF middleware or implement synchronizer tokens stored in cookies.
-
-### 6.2 Security Headers
-- In `next.config.js` (or a custom server), add these headers:
-  - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`
-  - `X-Content-Type-Options: nosniff`
-  - `X-Frame-Options: DENY`
-  - `Referrer-Policy: no-referrer-when-downgrade`
-  - `Content-Security-Policy`: restrict script/style/src to self and trusted CDNs.
-
-### 6.3 Secure Cookies
-- Set `Secure`, `HttpOnly`, `SameSite=Strict` on all cookies. Avoid storing sensitive data in `localStorage`.
-
-### 6.4 Prevent XSS
-- Escape or encode all user-supplied data in React templates. Avoid `dangerouslySetInnerHTML` unless content is sanitized.
+- Enable CSRF protection (`VerifyCsrfToken` middleware is enabled by default).  
+- Define security headers in middleware or via `config/headers.php`:  
+  • `Strict-Transport-Security: max-age=31536000; includeSubDomains`  
+  • `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-<random>';`  
+  • `X-Frame-Options: DENY`  
+  • `X-Content-Type-Options: nosniff`  
+  • `Referrer-Policy: no-referrer-when-downgrade`
+- Secure cookies with `HttpOnly`, `Secure`, and `SameSite` attributes in `config/session.php`.
 
 ---
 
-## 7. Infrastructure & Configuration Management
+## 7. Infrastructure & Deployment
 
-- Harden your hosting environment (e.g., Vercel/Netlify) by disabling unnecessary endpoints (GraphQL/GraphiQL playgrounds in production).
-- Rotate secrets and API keys regularly via your secrets manager.
-- Maintain minimal privileges: e.g., database accounts should only have read/write on required tables.
-- Keep Node.js, Next.js, and all system packages up to date.
+- Harden your server OS: disable unused services, close unnecessary ports, apply automatic security updates.  
+- Use Docker/Laravel Sail for local development; ensure production runs on a hardened image.  
+- Store secrets in Docker secrets or orchestration platforms (Kubernetes Secrets) with RBAC.  
+- Disable debug mode (`APP_DEBUG=false`) and verbose error pages in production.  
+- Perform regular vulnerability scans (e.g., OpenSCAP, Nessus) on your infrastructure.
 
 ---
 
 ## 8. Dependency Management
 
-- Commit and maintain `package-lock.json` to guarantee reproducible builds.
-- Integrate a vulnerability scanner (e.g., GitHub Dependabot, Snyk) to monitor and alert on CVEs in dependencies.
-- Trim unused packages; each added library increases the attack surface.
+- Maintain `composer.lock` and `package-lock.json` in source control for deterministic builds.  
+- Integrate SCA (Software Composition Analysis) tools like Dependabot, Snyk, or GitHub’s security alerts.  
+- Regularly update Laravel and third-party packages to patch known vulnerabilities.  
+- Limit direct dependencies to only those you need; avoid heavyweight monolithic packages.
 
 ---
 
-Adherence to these guidelines will ensure that **codeguide-starter** remains secure, maintainable, and resilient as it evolves. Regularly review and update this document to reflect new threats and best practices.
+## 9. Monitoring, Logging & Incident Response
+
+- Log all critical events (login attempts, transactions, permission changes) using Monolog channels.  
+- Forward logs to a centralized system (ELK, Graylog, or a managed service) for real-time alerting.  
+- Implement health checks and uptime monitoring for APIs (e.g., Laravel Telescope read-only in staging).  
+- Define an incident response plan: detection, containment, eradication, recovery, and post-mortem.
+
+---
+
+## 10. Developer Best Practices
+
+- Follow PSR-12 coding standards.  
+- Write unit tests for business logic (e.g., financial calculations) and feature tests for critical workflows (transactions, permissions).  
+- Enforce pre-commit hooks for linting (PHP CS Fixer) and running key tests.  
+- Perform regular code reviews with a security-focused checklist (especially on authentication, authorization, and raw query usage).
+
+---
+
+By adhering to these guidelines, your Laravel-based Koperasi management system will be built on a strong security foundation—protecting member data, financial records, and ensuring compliance with industry best practices and regulations.

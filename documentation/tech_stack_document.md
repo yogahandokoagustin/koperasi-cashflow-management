@@ -1,90 +1,112 @@
 # Tech Stack Document
-
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+This document explains the technology choices for the Koperasi Cashflow Management System in everyday language. It shows how each piece fits together to create a smooth, secure, and reliable application.
 
 ## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
+These are the tools we use to build the part of the app you see and interact with in your browser.
 
-- **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
-- **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
-- **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+- **Inertia.js (with React or Vue)**
+  - Lets us write interactive pages in React or Vue while still using Laravel for routing and data.
+  - Feels like a single-page app (fast page updates) without a complex API-only backend.
+- **Blade & Livewire (optional)**
+  - Laravel’s built-in templating (Blade) makes writing HTML easy and secure.
+  - Livewire allows dynamic, component-based UIs without writing JavaScript.
+- **Shadcn/ui**
+  - A library of ready-made user interface components (buttons, forms, tables).
+  - Ensures a consistent look and feel across all pages.
+- **Tailwind CSS**
+  - A utility-first styling framework that speeds up design.
+  - Built-in support for dark/light themes, responsive layouts, and custom branding.
+- **Vite**
+  - A modern tool that compiles and optimizes CSS and JavaScript quickly during development.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+How these choices enhance the user experience:
+- Fast, responsive interfaces that feel snappy.
+- Consistent design language from reusable components.
+- Easy theme switching (light/dark) and mobile-friendly layouts.
 
 ## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
+These are the tools and frameworks that run on the server, handle data, and power the business logic behind the scenes.
 
-- **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+- **Laravel (PHP 8+)**
+  - A popular, well-documented framework that organizes code into Models, Views, and Controllers (MVC).
+  - Built-in features for authentication, routing, and database management.
+- **Eloquent ORM**
+  - Laravel’s way of working with databases through simple, readable PHP classes (Models).
+  - Automatically handles relationships (e.g., a Member has many Transactions).
+- **Database: PostgreSQL or MySQL**
+  - Reliable relational databases to store user accounts, transactions, reports, and more.
+- **Laravel Breeze / Jetstream / Sanctum**
+  - Starter kits that provide secure user login, registration, password resets, and API tokens.
+- **Spatie Laravel Permission**
+  - A package that adds Role-Based Access Control (RBAC) for defining roles (Admin, Cashier, Member) and permissions.
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+How these components work together:
+1. A user logs in via Breeze/Jetstream.
+2. Laravel’s controllers use Eloquent to query or update the database.
+3. Spatie Permission checks if the user is allowed to view or perform each action.
+4. Data is sent to the frontend via Inertia or Blade views.
 
 ## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
+This section covers where and how the application runs, along with tools to keep it up-to-date and reliable.
 
-- **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+- **Laravel Sail (Docker)**
+  - Provides a consistent local development environment in Docker containers.
+  - Includes services like the web server, database, and cache in one command.
+- **Version Control: Git & GitHub/GitLab**
+  - Tracks all code changes, enabling collaboration and rollback if needed.
+- **CI/CD: GitHub Actions (or GitLab CI)**
+  - Automatically runs tests and deployments whenever code is pushed.
+  - Ensures new changes don’t break existing features.
+- **Hosting Platforms**
+  - **Forge / Envoyer** or **DigitalOcean / AWS / Heroku**
+  - Automate server provisioning, SSL certificates, and zero-downtime deployments.
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+Benefits:
+- Consistent environments prevent “it works on my machine” issues.
+- Automated tests and deployments reduce human error and speed up releases.
+- Scalable hosting lets you add more resources as user load grows.
 
 ## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
+These external services extend the application’s capabilities without building everything from scratch.
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+- **Spatie Laravel Permission** (already mentioned) for RBAC.
+- **Payment Processors (optional)**
+  - Stripe, Midtrans, or similar can be plugged in for online payments.
+- **Analytics & Monitoring**
+  - Google Analytics or Matomo for tracking user behavior.
+  - Sentry or Bugsnag for real-time error monitoring.
+- **Email Services**
+  - Mailgun, SendGrid, or Amazon SES for sending password resets, notifications, and reports.
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+Enhancements:
+- Seamless user management (roles & permissions).
+- Ability to accept online payments securely.
+- Visibility into errors and user trends.
 
 ## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
+Keeping data safe and ensuring the app runs smoothly are top priorities.
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+Security Measures:
+- **Authentication & Authorization**: Handled by Laravel’s built-in features and Spatie Permission.
+- **Input Validation**: Every form is validated on the server side using Laravel’s Validator to prevent bad data.
+- **CSRF Protection**: Laravel automatically includes tokens to protect against cross-site request forgery.
+- **Encryption**: Sensitive data (passwords, API keys) is encrypted in the database and in transit (HTTPS).
+- **Mass Assignment Protection**: Eloquent’s `$fillable` and `$guarded` properties stop unwanted fields from being saved.
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
-
-These strategies work together to give users a fast, secure experience every time.
+Performance Optimizations:
+- **Database Indexing**: Key columns (user_id, transaction_date) are indexed for faster queries.
+- **Eager Loading**: Reduces database calls by loading related data in bulk.
+- **Caching**: Use Redis or Memcached to store frequently accessed data (e.g., site settings, lookup tables).
+- **Asset Bundling**: Vite compiles and minimizes CSS/JS for faster page loads.
+- **Queue Workers**: Offload time-consuming tasks (email sending, report generation) to background queues.
 
 ## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
+This Koperasi Cashflow Management System uses a modern, proven set of tools to build a secure, scalable, and user-friendly application. Here’s a quick recap:
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+- **Frontend**: Inertia.js with React/Vue or Blade/Livewire, Shadcn/ui, Tailwind CSS, Vite
+- **Backend**: Laravel (PHP 8+), Eloquent ORM, PostgreSQL/MySQL, Breeze/Jetstream/Sanctum, Spatie Permission
+- **Infrastructure**: Docker (Sail), Git & GitHub, CI/CD (GitHub Actions), Forge/Envoyer or Cloud Hosting
+- **Third-Party**: Payment gateways, analytics (Google Analytics/Sentry), email services (Mailgun)
+- **Security & Performance**: Built-in Laravel protections, caching, indexing, queue workers, and asset optimization
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+These choices align with the project goals of providing a member-only transaction system, comprehensive financial reporting, and a responsive user experience. By combining Laravel’s strength on the server with modern frontend tools and reliable infrastructure, this stack ensures the system is robust, maintainable, and ready for future growth.
