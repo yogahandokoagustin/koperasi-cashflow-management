@@ -1,179 +1,248 @@
 # Backend Structure Document
 
-This document outlines the backend architecture, hosting, and infrastructure for the **codeguide-starter** project. It uses plain language so anyone can understand how the backend is set up and how it supports the application.
-
 ## 1. Backend Architecture
 
-- **Framework and Design Pattern**
-  - We use **Next.js API Routes** to handle all server-side logic. These routes live alongside the frontend code in the same repository, making development and deployment simpler.
-  - The backend follows a **layered pattern**:
-    1. **API Layer**: Receives requests (login, registration, data fetch).  
-    2. **Service Layer**: Contains the core business logic (user validation, password hashing).  
-    3. **Data Access Layer**: Talks to the database via a simple ORM (e.g., Prisma or TypeORM).
+The Koperasi management system is built on the Laravel framework, following the Model-View-Controller (MVC) pattern. This clear separation of responsibilities keeps the code organized and easy to maintain.
 
-- **Scalability**
-  - Stateless API routes can scale horizontally—new instances can spin up on demand.  
-  - We can add caching or a message queue (e.g., Redis or RabbitMQ) without changing the core code.
+- **Framework**: Laravel (PHP 8+) with MVC structure.
+- **Routing & Views**: Laravel’s native routing in `web.php` and `api.php`, paired with Inertia.js (React) or Blade templates/Livewire for rendering.
+- **Business Logic**: Controllers handle HTTP requests and responses; complex operations (like financial report generation) live in dedicated Service classes.
+- **Data Access**: Eloquent ORM provides an expressive way to define models and relationships.
 
-- **Maintainability**
-  - Code for each feature is grouped by route (authentication, dashboard).  
-  - A service layer separates complex logic from request handling.
+How this supports key goals:
 
-- **Performance**
-  - Lightweight Node.js handlers keep response times low.  
-  - Future use of database connection pooling and Redis for caching repeated queries.
+- **Scalability**: Stateless controllers and separate database server let you scale the web tier horizontally behind a load balancer.
+- **Maintainability**: MVC and service classes keep code modular. You can update one part (e.g., report logic) without touching others.
+- **Performance**: Caching layers and database indexes ensure quick response times for frequent operations (e.g., loading the dashboard).
 
 ## 2. Database Management
 
-- **Database Choice**
-  - We recommend **PostgreSQL** for structured data and reliable transactions.  
-  - In-memory caching can be added later with **Redis** for session tokens or frequently read data.
+We use a relational database for reliable, transactional data storage. Laravel’s database layer includes:
 
-- **Data Storage and Access**
-  - Use an ORM like **Prisma** or **TypeORM** to map JavaScript/TypeScript objects to database tables.
-  - Connection pooling ensures efficient use of database connections under load.
-  - Migrations track schema changes over time, keeping development, staging, and production in sync.
-
-- **Data Practices**
-  - Passwords are never stored in plain text—they are salted and hashed with **bcrypt** before saving.
-  - All outgoing data is typed and validated to prevent malformed records.
+- **Database Technologies**:
+  - PostgreSQL (preferred) or MySQL.
+  - Redis for caching and session storage.
+- **Data Modeling**:
+  - Tables defined via migrations, version controlled in code.
+  - Eloquent models map tables to PHP classes, defining relationships (one-to-many, many-to-many).
+- **Data Practices**:
+  - ACID transactions ensure consistency when creating linked records (e.g., transactions + cashflow entries).
+  - Daily backups and point-in-time restores for disaster recovery.
+  - Use of environment variables (`.env`) to secure database credentials.
 
 ## 3. Database Schema
 
-### Human-Readable Format
+Below is a human-readable overview followed by SQL definitions for an SQL database (PostgreSQL).  
 
-- **Users**
-  - **id**: Unique identifier  
-  - **email**: User’s email address (unique)  
-  - **password_hash**: Securely hashed password  
-  - **created_at**: Account creation timestamp
+### Human-Readable Schema Overview
 
-- **Sessions**
-  - **id**: Unique session record  
-  - **user_id**: Links to a user  
-  - **token**: Random string for authentication  
-  - **expires_at**: When the token stops working  
-  - **created_at**: When the session was created
-
-- **DashboardItems** *(optional for dynamic data)*
-  - **id**: Unique record  
-  - **title**: Item title  
-  - **content**: Item details  
-  - **created_at**: When the item was added
+- **users**: Basic authentication data (email, password, role linkage).
+- **member_profiles**: Extended member info (name, address, Koperasi ID).
+- **products**: Items available for sale or purchase (name, price, stock).
+- **transactions**: Records each sale or purchase (type, payment method, total amount, member reference).
+- **transaction_items**: Line items linking products to transactions (quantity, unit price).
+- **cashflow_entries**: Ledger capturing every money movement (amount, date, related transaction).
+- **roles** & **permissions**: RBAC tables (using spatie/laravel-permission).
 
 ### SQL Schema (PostgreSQL)
 ```sql
--- Users table
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
   email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  password VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
 );
 
--- Sessions table
-CREATE TABLE sessions (
+CREATE TABLE member_profiles (
   id SERIAL PRIMARY KEY,
   user_id INT REFERENCES users(id) ON DELETE CASCADE,
-  token VARCHAR(255) UNIQUE NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  full_name VARCHAR(255) NOT NULL,
+  address TEXT,
+  koperasi_id VARCHAR(50) UNIQUE NOT NULL,
+  phone VARCHAR(20),
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
 );
 
--- Dashboard items table
-CREATE TABLE dashboard_items (
+CREATE TABLE products (
   id SERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  content TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  price NUMERIC(12,2) NOT NULL,
+  stock INT DEFAULT 0,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
+);
+
+CREATE TABLE transactions (
+  id SERIAL PRIMARY KEY,
+  user_id INT REFERENCES users(id),
+  type VARCHAR(20) NOT NULL,            -- 'sale' or 'purchase'
+  payment_method VARCHAR(20) NOT NULL,  -- 'cash' or 'credit'
+  total_amount NUMERIC(12,2) NOT NULL,
+  transaction_date TIMESTAMP NOT NULL,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
+);
+
+CREATE TABLE transaction_items (
+  id SERIAL PRIMARY KEY,
+  transaction_id INT REFERENCES transactions(id) ON DELETE CASCADE,
+  product_id INT REFERENCES products(id),
+  quantity INT NOT NULL,
+  unit_price NUMERIC(12,2) NOT NULL,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
+);
+
+CREATE TABLE cashflow_entries (
+  id SERIAL PRIMARY KEY,
+  transaction_id INT REFERENCES transactions(id),
+  amount NUMERIC(12,2) NOT NULL,
+  entry_type VARCHAR(10) NOT NULL,  -- 'in' or 'out'
+  entry_date TIMESTAMP NOT NULL,
+  description TEXT,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
+);
+
+-- RBAC tables (spatie/laravel-permission)
+CREATE TABLE roles (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(100) UNIQUE NOT NULL,
+  guard_name VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
+);
+
+CREATE TABLE permissions (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(100) UNIQUE NOT NULL,
+  guard_name VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
+);
+
+CREATE TABLE model_has_permissions (
+  permission_id INT REFERENCES permissions(id) ON DELETE CASCADE,
+  model_type VARCHAR(50) NOT NULL,
+  model_id INT NOT NULL,
+  PRIMARY KEY(permission_id, model_id, model_type)
+);
+
+CREATE TABLE model_has_roles (
+  role_id INT REFERENCES roles(id) ON DELETE CASCADE,
+  model_type VARCHAR(50) NOT NULL,
+  model_id INT NOT NULL,
+  PRIMARY KEY(role_id, model_id, model_type)
+);
+
+CREATE TABLE role_has_permissions (
+  role_id INT REFERENCES roles(id) ON DELETE CASCADE,
+  permission_id INT REFERENCES permissions(id) ON DELETE CASCADE,
+  PRIMARY KEY(role_id, permission_id)
 );
 ```  
 
 ## 4. API Design and Endpoints
 
-- **Approach**: We follow a **RESTful** style, grouping related endpoints under `/api` directories.
+The system exposes RESTful endpoints to power the frontend. Key routes include:
 
-- **Key Endpoints**
-  - `POST /api/auth/register`  
-    • Accepts `{ email, password }`  
-    • Creates a new user and issues a session token  
-  - `POST /api/auth/login`  
-    • Accepts `{ email, password }`  
-    • Verifies credentials and returns a session token  
-  - `POST /api/auth/logout`  
-    • Invalidates the session token on the server  
-  - `GET /api/dashboard/data`  
-    • Requires a valid session  
-    • Returns user-specific data or dashboard items  
+Authentication (via Laravel Sanctum or Jetstream):
+- POST `/api/register` — Create a new member account.
+- POST `/api/login` — Authenticate and receive an access token.
+- POST `/api/logout` — Revoke the current token.
 
-- **Communication**
-  - Frontend sends JSON requests; backend replies with JSON and appropriate HTTP status codes.  
-  - Protected routes check for a valid session token (in cookies or Authorization header).
+Dashboard:
+- GET `/api/dashboard` — Summary data (totals, alerts).
+
+Transactions:
+- GET `/api/transactions` — List all transactions (filter by type).
+- POST `/api/transactions` — Create a sale or purchase record.
+- GET `/api/transactions/{id}` — Retrieve details of one transaction.
+
+Products & Members:
+- GET `/api/products` — List available products.
+- GET `/api/members` — List Koperasi members.
+
+Cashflow:
+- GET `/api/cashflow` — Ledger entries overview.
+
+Reports:
+- GET `/api/reports/cashflow` — Cash Flow Statement.
+- GET `/api/reports/profit-loss` — Income Statement.
+- GET `/api/reports/balance-sheet` — Balance Sheet.
+- GET `/api/reports/shu` — SHU Distribution Report.
+
+All endpoints require authentication and appropriate permissions enforced via middleware or policies. Responses follow JSON API conventions for consistent data structures.
 
 ## 5. Hosting Solutions
 
-- **Cloud Provider**:  
-  - **Vercel** (recommended) offers seamless Next.js deployments, auto-scaling, and built-in CDN.  
-  - Alternatively, **Netlify** or any Node.js-capable host will work.
+Local Development:
+- **Laravel Sail** provides a Docker-based environment containing PHP, MySQL/PostgreSQL, and Redis.
 
-- **Benefits**
-  - **Reliability**: Global servers and failover across regions.  
-  - **Scalability**: Auto-scale serverless functions based on traffic.  
-  - **Cost-Effectiveness**: Pay-per-use model means low cost for small projects.
+Production Environment (example on AWS):
+- **Compute**: AWS Elastic Beanstalk or Amazon ECS (Docker containers).
+- **Database**: Amazon RDS for PostgreSQL (managed, automated backups).
+- **File Storage**: Amazon S3 for user-uploaded assets and report exports.
+- **Cost & Reliability**:
+  - Managed services remove most maintenance overhead.
+  - Auto-scaling groups adjust web capacity to traffic spikes.
+  - Pay-as-you-go pricing keeps costs under control.
 
 ## 6. Infrastructure Components
 
-- **Load Balancer**
-  - Provided by the hosting platform—distributes API requests across function instances.
+- **Load Balancer**: AWS ALB (or Nginx) distributes requests across multiple application instances.
+- **Caching**: Redis for:
+  - Application caching (configuration, query results).
+  - Session storage.
+- **Queue System**: Laravel Horizon on Redis to process long-running jobs (e.g., report generation).
+- **CDN**: Amazon CloudFront or similar to serve static assets (CSS, JS, images) closer to users.
+- **SSL/TLS**: Managed certificates (AWS Certificate Manager) for secure HTTPS.
 
-- **CDN (Content Delivery Network)**
-  - Vercel’s global edge network caches static assets (CSS, JS, images) for faster page loads.
-
-- **Caching**
-  - **Redis** (optional) for session storage or caching dashboard queries to reduce database load.
-
-- **Object Storage**
-  - For file uploads or backups, integrate with AWS S3 or similar services.
-
-- **Message Queue**
-  - In future, use **RabbitMQ** or **Kafka** for background tasks (e.g., email notifications).
+Together, these components ensure fast, consistent performance and high availability.
 
 ## 7. Security Measures
 
-- **Authentication & Authorization**
-  - Passwords hashed with **bcrypt** and salted.  
-  - Session tokens stored in secure, HttpOnly cookies or Authorization headers.  
-  - Protected endpoints verify tokens before proceeding.
-
-- **Data Encryption**
-  - **HTTPS/TLS** encrypts data in transit.  
-  - Database connections use SSL to encrypt data between the app and the database.
-
-- **Input Validation**
-  - Every incoming request is validated (e.g., valid email format, password length) to prevent SQL injection or other attacks.
-
-- **Web Security Best Practices**
-  - Enable **CORS** policies to limit allowed origins.  
-  - Use **CSRF tokens** or same-site cookies to prevent cross-site requests.  
-  - Set secure headers with **Helmet** or a similar middleware.
+- **Authentication & Authorization**:
+  - Laravel Sanctum or Jetstream for session/API token management.
+  - Role-based access control via spatie/laravel-permission.
+- **Data Protection**:
+  - Passwords hashed with Bcrypt/Argon2.
+  - HTTPS enforced everywhere.
+  - Database credentials and API keys kept in `.env` (never in code).
+- **Input Validation**:
+  - Laravel’s Validator ensures required fields, data types, and ranges.
+- **Vulnerability Defenses**:
+  - CSRF protection on forms.
+  - XSS sanitization in views.
+  - SQL injection prevented by Eloquent parameter binding.
+- **Audit Trails**:
+  - Logs for authentication events, transactions, and errors.
 
 ## 8. Monitoring and Maintenance
 
-- **Performance Monitoring**
-  - Integrate **Sentry** or **LogRocket** for real-time crash reporting and performance tracing.  
-  - Use Vercel’s built-in analytics to track request latencies and error rates.
-
-- **Logging**
-  - Structured logs (JSON) for all API requests and errors, shipped to a log management service like **Datadog** or **Logflare**.
-
-- **Health Checks**
-  - Define a `/health` endpoint that returns a 200 status if the service is up and the database is reachable.
-
-- **Maintenance Strategies**
-  - Automated migrations run on deploy to keep the database schema up to date.  
-  - Scheduled dependency audits and security scans (e.g., `npm audit`).
-  - Regular backups of the database (daily or weekly depending on usage).
+- **Logging**:
+  - Laravel’s Monolog integration with daily rotating files or CloudWatch.
+- **Application Monitoring**:
+  - Laravel Telescope for debugging in non-production.
+  - Third-party APM (New Relic, Datadog) for performance metrics.
+- **Error Tracking**: Sentry or Bugsnag for real-time error alerts.
+- **Backups & Migrations**:
+  - Automated database backups with point-in-time recovery.
+  - Versioned migrations ensure consistent schema updates.
+- **CI/CD**:
+  - GitHub Actions or GitLab CI for running tests and deploying to staging/production.
 
 ## 9. Conclusion and Overall Backend Summary
 
-The backend for **codeguide-starter** is built on Next.js API Routes and Node.js, paired with PostgreSQL for data and optional Redis for caching. It follows a clear layered architecture that keeps code easy to maintain and extend. With RESTful endpoints for authentication and data, secure practices like password hashing and HTTPS, and hosting on Vercel for scalability and global performance, this setup meets the project’s goals for a fast, secure, and developer-friendly foundation. Future enhancements—such as background job queues, advanced monitoring, or richer data models—can be added without disrupting the core structure.
+This backend structure combines Laravel’s robust MVC framework, a relational database with Eloquent, and modern infrastructure practices to deliver a scalable, maintainable, and secure Koperasi management system. Key strengths include:
+
+- Clear separation of concerns with controllers, service classes, and views.
+- A well-defined database schema and ORM models.
+- RESTful APIs secured by token-based auth and RBAC.
+- Production-grade hosting with auto-scaling, managed databases, and caching.
+- Comprehensive security, monitoring, and maintenance workflows.
+
+Together, these components align seamlessly with the project’s goals—enabling Koperasi members to manage transactions, track cashflow, and generate critical financial reports with confidence and ease.

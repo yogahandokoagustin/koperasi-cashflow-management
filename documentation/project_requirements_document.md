@@ -1,117 +1,125 @@
-# Project Requirements Document: codeguide-starter
-
----
+# Project Requirements Document (PRD)
 
 ## 1. Project Overview
+This project is a web-based cooperative (Koperasi) management system built on Laravel. It provides a secure, member-only environment where registered cooperative members and administrators can record and manage all financial activities—sales, purchases, cash and credit transactions—while automatically logging every event in a centralized cashflow ledger. Beyond basic transaction handling, the system generates key financial statements (Cash Flow, Income Statement, Balance Sheet, and SHU Distribution) on demand, helping cooperative leaders stay on top of their finances.
 
-The **codeguide-starter** project is a boilerplate web application that provides a ready-made foundation for any web project requiring secure user authentication and a post-login dashboard. It sets up the common building blocks—sign-up and sign-in pages, API routes to handle registration and login, and a simple dashboard interface driven by static data. By delivering this skeleton, it accelerates development time and ensures best practices are in place from day one.
-
-This starter kit is being built to solve the friction developers face when setting up repeated common tasks: credential handling, session management, page routing, and theming. Key objectives include: 1) delivering a fully working authentication flow (registration & login), 2) providing a gated dashboard area upon successful login, 3) establishing a clear, maintainable project structure using Next.js and TypeScript, and 4) demonstrating a clean theming approach with global and section-specific CSS. Success is measured by having an end-to-end login journey in under 200 lines of code and zero runtime type errors.
+We are building this system to replace manual spreadsheets and fragmented tools with a single, reliable platform tailored for cooperatives. Our goals are clear: protect data with strong authentication and role-based access control, streamline daily transaction work for members and cashiers, and deliver accurate, real-time financial reporting. Success will be measured by system stability, data accuracy, ease of use for non-technical staff, and timely generation of financial reports.
 
 ---
 
 ## 2. In-Scope vs. Out-of-Scope
 
-### In-Scope (Version 1)
-- User registration (sign-up) form with validation
-- User login (sign-in) form with validation
-- Next.js API routes under `/api/auth/route.ts` handling:
-  - Credential validation
-  - Password hashing (e.g., bcrypt)
-  - Session creation or JWT issuance
-- Protected dashboard pages under `/dashboard`:
-  - `layout.tsx` wrapping dashboard content
-  - `page.tsx` rendering static data from `data.json`
-- Global application layout in `/app/layout.tsx`
-- Basic styling via `globals.css` and `dashboard/theme.css`
-- TypeScript strict mode enabled
+**In-Scope (Version 1.0)**
+- **User Authentication & Authorization**: Member registration, login, password reset, role-based access (Admin, Cashier, Member).
+- **Transaction Modules**: CRUD interfaces for Sales and Purchases with cash/credit options.
+- **Cashflow Ledger**: Automated logging of every financial event with timestamp, member ID, amount, payment method.
+- **Financial Reporting**: On-demand generation of:
+  - Laporan Arus Kas (Cash Flow Statement)
+  - Laporan Laba Rugi (Income Statement)
+  - Neraca (Balance Sheet)
+  - Laporan Pembagian Sisa Hasil Usaha (SHU Distribution)
+- **Role-Based Access Control**: Admin can manage users, roles, and permissions; cashiers can create transactions; members can view their own transactions and reports.
+- **Responsive UI**: Built with Tailwind CSS, Shadcn/ui components, delivered via Inertia.js.
+- **Database & APIs**: Eloquent ORM models, migrations, RESTful API endpoints for frontend interactions.
+- **Local Development Environment**: Dockerized setup with Laravel Sail.
+- **Basic Logging & Error Handling**: Laravel logging for transactions and system errors; user-friendly validation messages.
 
-### Out-of-Scope (Later Phases)
-- Integration with a real database (PostgreSQL, MongoDB, etc.)
-- Advanced authentication flows (password reset, email verification, MFA)
-- Role-based access control (RBAC)
-- Multi-tenant or white-label theming
-- Unit, integration, or end-to-end testing suites
-- CI/CD pipeline and production deployment scripts
+**Out-of-Scope (Planned for Later Phases)**
+- Mobile app (iOS/Android).
+- Third-party payment gateway integration.
+- Offline mode or local sync.
+- Multi-currency and exchange rate management.
+- Advanced notification system (email/SMS).
+- Data import/export (CSV, Excel) and PDF generation.
+- Audit trail downgrade or rollback features.
+- Multi-branch or multi-tenant support.
 
 ---
 
 ## 3. User Flow
+When a user visits the site, they land on a login page. New members can register, providing basic details and waiting for Admin approval. Once credentials are validated, they enter the dashboard—a consistent layout with a left-hand navigation sidebar and a main content area. The sidebar lists modules: Dashboard (summary), Sales, Purchases, Cashflow, Reports, and (for Admins) User Management.
 
-A new visitor lands on the root URL and sees a welcome page with options to **Sign Up** or **Sign In**. If they choose Sign Up, they fill in their email, password, and hit “Create Account.” The form submits to `/api/auth/route.ts`, which hashes the password, creates a new user session or token, and redirects them to the dashboard. If any input is invalid, an inline error message explains the issue (e.g., “Password too short”).
-
-Once authenticated, the user is taken to the `/dashboard` route. Here they see a sidebar or header defined by `dashboard/layout.tsx`, and the main panel pulls in static data from `data.json`. They can log out (if that control is present), but otherwise their entire session is managed by server-side cookies or tokens. Returning users go directly to Sign In, submit credentials, and upon success they land back on `/dashboard`. Any unauthorized access to `/dashboard` redirects back to Sign In.
+From the dashboard, a member or cashier selects “New Sale” or “New Purchase,” which opens a form built with Shadcn/ui components. They pick a member account, add products or services line by line, choose payment type (cash/credit), and submit. Behind the scenes, the system validates input, creates transaction records, updates the cashflow ledger, and returns success or error feedback. Administrators can click “User Management,” adjust roles/permissions, or reset passwords. Anyone can view or filter transaction lists and click “Reports” to generate financial statements by date range.
 
 ---
 
 ## 4. Core Features
-
-- **Sign-Up Page (`/app/sign-up/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Sign-In Page (`/app/sign-in/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Authentication API (`/app/api/auth/route.ts`)**: Handles both registration and login based on HTTP method, integrates password hashing (bcrypt) and session or JWT logic.
-- **Global Layout (`/app/layout.tsx` + `globals.css`)**: Shared header, footer, and CSS resets across all pages.
-- **Dashboard Layout (`/app/dashboard/layout.tsx` + `dashboard/theme.css`)**: Sidebar or top nav for authenticated flows, section-specific styling.
-- **Dashboard Page (`/app/dashboard/page.tsx`)**: Reads `data.json`, renders it as cards or tables.
-- **Static Data Source (`/app/dashboard/data.json`)**: Example dataset to demo dynamic rendering.
-- **TypeScript Configuration**: `tsconfig.json` with strict mode and path aliases (if any).
+- **Authentication & Authorization**
+  - Member registration, login, email-based password reset.
+  - Role-Based Access Control (Admin, Cashier, Member) via spatie/laravel-permission.
+- **Sales & Purchase Management**
+  - Create, read, update, delete transactions.
+  - Support for cash and credit payment methods.
+  - Line items with quantity, price, and automatically calculated totals.
+- **Cashflow Ledger**
+  - Auto-generated entries for every transaction.
+  - Fields: timestamp, user ID, transaction ID, amount, type (in/out), payment method.
+  - Searchable and paginated listing.
+- **Financial Reporting**
+  - Cash Flow Statement (cash inflows/outflows).
+  - Income Statement (revenue, cost of sales, net income).
+  - Balance Sheet (assets, liabilities, equity).
+  - SHU Distribution Report (profit sharing calculations).
+- **User Management**
+  - Admin interface for creating/editing users and assigning roles.
+  - Secure password handling and reset functionality.
+- **Frontend UI**
+  - Responsive design using Tailwind CSS and Shadcn/ui.
+  - Theming support (light/dark mode).
+  - Interactive data tables with sorting and filtering.
+- **APIs & Controllers**
+  - RESTful endpoints for each module.
+  - Controllers with input validation and error handling.
+- **Logging & Audit**
+  - Laravel logging for critical events.
+  - Validation errors surfaced clearly to the user.
 
 ---
 
 ## 5. Tech Stack & Tools
-
-- **Framework**: Next.js (App Router) for file-based routing, SSR/SSG, and API routes.
-- **Language**: TypeScript for type safety.
-- **UI Library**: React 18 for component-based UI.
-- **Styling**: Plain CSS via `globals.css` (global reset) and `theme.css` (sectional styling). Can easily migrate to CSS Modules or Tailwind in the future.
-- **Backend**: Node.js runtime provided by Next.js API routes.
-- **Password Hashing**: bcrypt (npm package).
-- **Session/JWT**: NextAuth.js or custom JWT logic (to be decided in implementation).
-- **IDE & Dev Tools**: VS Code with ESLint, Prettier extensions. Optionally, Cursor.ai for AI-assisted coding.
+- **Backend**: Laravel 10+, PHP 8+
+- **Frontend**: Inertia.js + React (or Vue) + Shadcn/ui components + Tailwind CSS
+- **Database**: PostgreSQL or MySQL (configurable via .env)
+- **ORM**: Eloquent (Laravel’s built-in ORM)
+- **Auth**: Laravel Breeze or Jetstream with sanctum for session management
+- **RBAC**: spatie/laravel-permission package
+- **Dev Environment**: Docker with Laravel Sail
+- **Asset Bundler**: Vite
+- **Testing**: PHPUnit or Pest for unit and feature tests
+- **Logging**: Monolog (Laravel’s default logger)
+- **Version Control**: Git
 
 ---
 
 ## 6. Non-Functional Requirements
-
-- **Performance**: Initial page load under 200 ms on a standard broadband connection. API responses under 300 ms.
+- **Performance**: Page load times under 2 seconds; report generation under 3 seconds for up to 10,000 records.
 - **Security**:
-  - HTTPS only in production.
-  - Proper CORS, CSRF protection for API routes.
-  - Secure password storage (bcrypt with salt).
-  - No credentials or secrets checked into version control.
-- **Scalability**: Structure must support adding database integration, caching layers, and advanced auth flows without rewiring core app.
-- **Usability**: Forms should give real-time feedback on invalid input. Layout must be responsive (mobile > 320 px).
-- **Maintainability**: Code must adhere to TypeScript strict mode. Linting & formatting enforced by ESLint/Prettier.
+  - CSRF and XSS protection (Laravel built-in middleware).
+  - Input validation and sanitization on every request.
+  - HTTPS enforcement in production.
+  - Role-based access checks for all sensitive routes.
+- **Scalability**: Designed to handle up to 5,000 members and 100 transactions per hour without major refactoring.
+- **Usability**: Responsive design supporting desktop, tablet, and mobile browsers; WCAG AA accessibility guidelines.
+- **Maintainability**: PSR-12 coding standards, docblocks on public classes/methods, 80%+ code coverage via tests.
 
 ---
 
 ## 7. Constraints & Assumptions
-
-- **No Database**: Dashboard uses only `data.json`; real database integration is deferred.
-- **Node Version**: Requires Node.js >= 14.
-- **Next.js Version**: Built on Next.js 13+ App Router.
-- **Authentication**: Assumes availability of bcrypt or NextAuth.js at implementation time.
-- **Hosting**: Targets serverless or Node.js-capable hosting (e.g., Vercel, Netlify).
-- **Browser Support**: Modern evergreen browsers; no IE11 support required.
+- **Laravel Ecosystem**: Team is familiar with Laravel and Inertia.js.
+- **Infrastructure**: Must run on Docker with Sail locally; production target is a Linux server with PHP-FPM.
+- **Database Choice**: Default to PostgreSQL but able to switch to MySQL via config.
+- **No Legacy Integration**: No existing system to integrate with—data migration will be manual if needed.
+- **Feature Flags**: None in version 1.0; toggles for credit-sales or advanced reports planned for later.
 
 ---
 
 ## 8. Known Issues & Potential Pitfalls
-
-- **Static Data Limitation**: `data.json` is only for demo. A real API or database will be needed to avoid stale data.
-  *Mitigation*: Define a clear interface for data fetching so swapping to a live endpoint is trivial.
-
-- **Global CSS Conflicts**: Using global styles can lead to unintended overrides.
-  *Mitigation*: Plan to migrate to CSS Modules or utility-first CSS in Phase 2.
-
-- **API Route Ambiguity**: Single `/api/auth/route.ts` handling both sign-up and sign-in could get complex.
-  *Mitigation*: Clearly branch on HTTP method (`POST /register` vs. `POST /login`) or split into separate files.
-
-- **Lack of Testing**: No test suite means regressions can slip in.
-  *Mitigation*: Build a minimal Jest + React Testing Library setup in an early iteration.
-
-- **Error Handling Gaps**: Client and server must handle edge cases (network failures, malformed input).
-  *Mitigation*: Define a standard error response schema and show user-friendly messages.
+- **Large Report Queries**: Generating financial statements on large data sets can cause slow queries or timeouts. Mitigation: use database indexes, eager loading, chunked queries, or simple caching layers.
+- **RBAC Complexity**: Over-permission can become confusing. Mitigation: adopt `spatie/laravel-permission` conventions, seed default roles/permissions, document every ability.
+- **N+1 Queries**: Risk in data tables and reports. Mitigation: always use Eloquent `with()` to eager-load relations.
+- **Asset Caching**: Vite/HMR can produce stale front-end assets. Mitigation: clear Vite cache and run full build in CI/CD.
+- **Validation Boundary Cases**: Financial data needs strict numeric validation (e.g., no negative amounts). Mitigation: implement custom validation rules and extensive unit tests.
 
 ---
 
-This PRD should serve as the single source of truth for the AI model or any developer generating the next set of technical documents: Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, and IDE Rules. It contains all functional and non-functional requirements with no ambiguity, enabling seamless downstream development.
+**This PRD is the single source of truth for the AI and development team.** It defines what to build, what to leave for later, how users will interact, and the technical guardrails for a successful Laravel-based Koperasi management system.
